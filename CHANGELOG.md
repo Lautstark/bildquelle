@@ -1,3 +1,9 @@
+## [2.5.3](https://github.com/Lautstark/bildquelle/compare/v2.5.2...v2.5.3) (2026-11-30)
+
+### Bug Fixes
+
+* **metacom:** a stored name that does not say its rendering resolves in the preferred one ([8a8cc05](https://github.com/Lautstark/bildquelle/commit/8a8cc0591bafd749c8dd7eeb66fc042dbafef88e))
+
 ## [2.5.2](https://github.com/Lautstark/bildquelle/compare/v2.5.1...v2.5.2) (2026-11-26)
 
 ### Performance Improvements
