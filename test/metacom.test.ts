@@ -71,6 +71,37 @@ describe('MetacomProvider', () => {
     expect(pair.idForName('PNG_mit_Rahmen/nein')).toBeNull();
   });
 
+  it('answers a bare name in the preferred rendering, and only a bare one', async () => {
+    const pair = new MetacomProvider();
+    await pair.useFileList([
+      fileAt('METACOM_9/PNG_mit_Rahmen/ja.png'),
+      fileAt('METACOM_9/PNG_ohne_Rahmen/ja.png'),
+      // Only in the rendering that is not preferred.
+      fileAt('METACOM_9/PNG_mit_Rahmen/nein.png'),
+    ]);
+    pair.preferRendering('PNG_ohne_Rahmen');
+    expect(pair.idForName('ja')).toBe('METACOM_9/PNG_ohne_Rahmen/ja.png');
+    // A folder this copy does not have degrades to the stem, and so to the preference.
+    expect(pair.idForName('JPG_farbig/ja')).toBe('METACOM_9/PNG_ohne_Rahmen/ja.png');
+    // A name that says its rendering keeps it: the preference is a default, not an override.
+    expect(pair.idForName('PNG_mit_Rahmen/ja')).toBe('METACOM_9/PNG_mit_Rahmen/ja.png');
+    // A copy only the other rendering has is still found.
+    expect(pair.idForName('nein')).toBe('METACOM_9/PNG_mit_Rahmen/nein.png');
+    pair.preferRendering(null);
+    expect(pair.idForName('ja')).toBe('METACOM_9/PNG_mit_Rahmen/ja.png');
+  });
+
+  it('answers a name that stops above the rendering the way it answers a stem', async () => {
+    const pair = new MetacomProvider();
+    await pair.useFileList([
+      fileAt('METACOM_9/PNG_mit_Rahmen/Essen/ja.png'),
+      fileAt('METACOM_9/PNG_ohne_Rahmen/Essen/ja.png'),
+    ]);
+    expect(pair.idForName('Essen/ja')).toBe('METACOM_9/PNG_mit_Rahmen/Essen/ja.png');
+    pair.preferRendering('PNG_ohne_Rahmen');
+    expect(pair.idForName('Essen/ja')).toBe('METACOM_9/PNG_ohne_Rahmen/Essen/ja.png');
+  });
+
   it('finds a qualified name across the index shapes the sources produce', async () => {
     // A picked directory handle indexes paths without the root; a file list
     // indexes them with it. A name written against either shape must find the

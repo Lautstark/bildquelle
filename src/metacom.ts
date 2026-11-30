@@ -862,16 +862,30 @@ export class MetacomProvider implements SymbolProvider {
      * segment. The group is in index order, so the first member that matches
      * is the same entry the walk over all of them used to return.
      */
-    for (const entry of this.#stems().get(lastSegment(wanted)) ?? []) {
+    const matches = (this.#stems().get(lastSegment(wanted)) ?? []).filter((entry) => {
       const stripped = entry.path.replace(IMAGE_EXT, '').normalize('NFC');
-      if (stripped === wanted || stripped.endsWith(suffix)) return entry.path;
-    }
-    return null;
+      return stripped === wanted || stripped.endsWith(suffix);
+    });
+    // A name that stops above the rendering - "Essen/ja" - is as bare about it
+    // as a stem, and is answered the way #idForStem answers one.
+    return (matches.find((entry) => this.#renderingRank(entry.path) === 0) ?? matches[0])?.path ?? null;
   }
 
+  /*
+   * A bare name names every copy of a file, one per rendering, and which of
+   * them it means is the one place the preference decides resolution rather
+   * than a search: still exact, since every candidate has that very name, and
+   * still the first in index order when nothing is preferred or the preferred
+   * rendering has no copy. Without it a Sammlung of bare names - every one
+   * written before folders could be said, and every one read from a format
+   * that names a picture by its file alone - draws whichever rendering the
+   * folder walk met first, frame and printed caption included.
+   */
   #idForStem(stem: string): string | null {
     if (!stem) return null;
-    return this.#stems().get(stem.normalize('NFC'))?.[0]?.path ?? null;
+    const group = this.#stems().get(stem.normalize('NFC'));
+    if (!group?.length) return null;
+    return (group.find((entry) => this.#renderingRank(entry.path) === 0) ?? group[0]).path;
   }
 
   /*
@@ -1018,7 +1032,8 @@ export class MetacomProvider implements SymbolProvider {
  * subtree, and that list is flattened in that same order once the reads have
  * landed. So a file listed after a subfolder still comes after that whole
  * subtree, which is what the sequential walk did. This matters beyond
- * tidiness — `idForName` answers with the first entry of a group and
+ * tidiness — `idForName` answers with the first entry of a group (in the preferred
+ * rendering, when one is) and
  * `renderings` breaks ties on it, so a different order would resolve an old
  * stored name to a different rendering of the same symbol.
  *
