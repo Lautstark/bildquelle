@@ -1,3 +1,9 @@
+## [2.5.4](https://github.com/Lautstark/bildquelle/compare/v2.5.3...v2.5.4) (2026-11-30)
+
+### Bug Fixes
+
+* **metacom:** choosing a rendering tells the provider's subscribers ([703d650](https://github.com/Lautstark/bildquelle/commit/703d650455663bcebac6282fd3c8b7468dab75ec))
+
 ## [2.5.3](https://github.com/Lautstark/bildquelle/compare/v2.5.2...v2.5.3) (2026-11-30)
 
 ### Bug Fixes
