@@ -91,6 +91,17 @@ describe('MetacomProvider', () => {
     expect(pair.idForName('ja')).toBe('METACOM_9/PNG_mit_Rahmen/ja.png');
   });
 
+  it('tells its subscribers when the preferred rendering changes, and only then', () => {
+    const provider = new MetacomProvider();
+    let told = 0;
+    provider.subscribe(() => { told += 1; });
+    provider.preferRendering('PNG_ohne_Rahmen');
+    provider.preferRendering(' PNG_ohne_Rahmen ');
+    expect(told).toBe(1);
+    provider.preferRendering(null);
+    expect(told).toBe(2);
+  });
+
   it('answers a name that stops above the rendering the way it answers a stem', async () => {
     const pair = new MetacomProvider();
     await pair.useFileList([

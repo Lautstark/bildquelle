@@ -680,7 +680,12 @@ export class MetacomProvider implements SymbolProvider {
    * reachable. Pass null to go back to no preference.
    */
   preferRendering(segment: string | null): void {
-    this.#preferred = segment?.trim() || null;
+    const preferred = segment?.trim() || null;
+    if (preferred === this.#preferred) return;
+    this.#preferred = preferred;
+    // What a stored name resolves to may just have changed, so whoever drew
+    // one is told the way a folder change tells them.
+    this.#emit();
   }
 
   /** The rendering currently preferred, or null. */
