@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { metacomGate } from '../src/gate.js';
 import { MetacomProvider } from '../src/metacom.js';
 import { metacomStore, type MetacomEntry } from '../src/storage.js';
 import { fileAt } from './helpers.js';
@@ -861,5 +862,47 @@ describe('a METACOM ZIP in the chosen folder', () => {
     await metacom.useFileList([zip, fileAt('Downloads/Bildschirmfoto.png')]);
     expect(metacom.symbolCount).toBe(2);
     expect(metacom.rootName).toBe('METACOM_9_Desktop');
+  });
+});
+
+describe('metacomGate, after a reload in which the browser withdrew the permission', () => {
+  const folder = (name: string, permission: { state: PermissionState; asked: number }) => ({
+    kind: 'directory',
+    name,
+    queryPermission: async () => permission.state,
+    requestPermission: async () => { permission.asked++; permission.state = 'granted'; return 'granted'; },
+    async getFileHandle(file: string) {
+      if (file !== 'ja.png') throw new Error('no such file');
+      return { kind: 'file', name: file, getFile: async () => new File([name], file) };
+    },
+    async *entries() { yield ['ja.png', { kind: 'file', name: 'ja.png' }] as const; },
+  }) as unknown as FileSystemDirectoryHandle;
+
+  it('waits under the folder’s name, asks at once on the press, and brings the pictures back', async () => {
+    const permission = { state: 'prompt' as PermissionState, asked: 0 };
+    const stored = folder('METACOM_9', permission);
+    const read = vi.spyOn(metacomStore, 'readHandle').mockResolvedValue(stored);
+    vi.spyOn(metacomStore, 'readIndex').mockResolvedValue(undefined);
+    vi.spyOn(metacomStore, 'writeIndex').mockResolvedValue(undefined);
+    const metacom = new MetacomProvider();
+    expect(await metacom.restore()).toBe(false);
+
+    const gate = metacomGate(metacom);
+    expect(gate.waiting()).toEqual({ folder: 'METACOM_9', why: 'permission' });
+    const seen = vi.fn();
+    gate.subscribe(seen);
+
+    read.mockClear();
+    const answer = gate.ask();
+    // Asked inside the press, before any read of the stored handle.
+    expect(permission.asked).toBe(1);
+    expect(await answer).toBe(true);
+    expect(gate.waiting()).toBeNull();
+    expect(metacom.isReady()).toBe(true);
+    expect(seen).toHaveBeenCalled();
+  });
+
+  it('does not wait on a folder nobody chose', () => {
+    expect(metacomGate(new MetacomProvider()).waiting()).toBeNull();
   });
 });
