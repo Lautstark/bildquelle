@@ -104,6 +104,7 @@ describe('the public API surface', () => {
       'foldGerman',
       'getProvider',
       'metacom',
+      'metacomGate',
       // A pure function over a status, deliberately added: which states are a
       // person's to act on is this package's answer, because it is the one
       // that knows what the states mean. Reaching it does not reach a symbol.

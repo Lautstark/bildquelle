@@ -216,9 +216,28 @@ export class MetacomProvider implements SymbolProvider {
     return this.isReady();
   }
 
+  /**
+   * The stored folder while it waits for a press, kept from the moment
+   * permission was found missing.
+   *
+   * So that the press can ask at once. `requestPermission` needs the click to
+   * still be fresh, and the notice on a product's main screen asks for the
+   * data folder and this one inside the same click: reading the handle back
+   * out of IndexedDB first put a wait in front of the request, while the
+   * other folder's dialog may already be open. Cleared the moment the walk
+   * starts or the folder is let go.
+   */
+  #waiting: FileSystemDirectoryHandle | null = null;
+
+  /** The stored folder's name, also while it waits for permission — when
+   *  `rootName` is still empty because nothing has been read from it yet. */
+  get storedName(): string {
+    return this.#rootName || this.#waiting?.name || '';
+  }
+
   /** Called when a restored handle needs the user to re-confirm permission. */
   async requestPermission(): Promise<boolean> {
-    const stored = await metacomStore.readHandle();
+    const stored = this.#waiting ?? await metacomStore.readHandle();
     if (!stored) return false;
     const handle = stored as FileSystemDirectoryHandle & {
       requestPermission?: (d: { mode: string }) => Promise<PermissionState>;
@@ -300,10 +319,14 @@ export class MetacomProvider implements SymbolProvider {
       queryPermission?: (d: { mode: string }) => Promise<PermissionState>;
     };
     try {
-      if (((await scoped.queryPermission?.({ mode: 'read' })) ?? 'granted') === 'granted') return true;
+      if (((await scoped.queryPermission?.({ mode: 'read' })) ?? 'granted') === 'granted') {
+        this.#waiting = null;
+        return true;
+      }
     } catch {
       return false;
     }
+    this.#waiting = handle;
     this.#setStatus({
       kind: 'needs-setup',
       code: 'permission-needed',
@@ -484,6 +507,7 @@ export class MetacomProvider implements SymbolProvider {
 
   /** Everything held about the current folder, dropped in memory. */
   #letGo(rootName: string): void {
+    this.#waiting = null;
     this.#revokeAll();
     this.#entries = [];
     this.#byPath.clear();

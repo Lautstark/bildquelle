@@ -24,6 +24,8 @@ export { LANGUAGES } from './types.js';
 
 export { ArasaacProvider, ARASAAC_ATTRIBUTIONS } from './arasaac.js';
 export { MetacomProvider } from './metacom.js';
+/** The METACOM folder's gate, for sicherung's main-screen folder notice. */
+export { metacomGate, type MetacomGate } from './gate.js';
 export {
   arasaac,
   attributionsFor,
