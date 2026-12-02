@@ -1,3 +1,9 @@
+## [2.6.0](https://github.com/Lautstark/bildquelle/compare/v2.5.4...v2.6.0) (2026-12-02)
+
+### Features
+
+* **metacom:** metacomGate, the METACOM folder's part of the main-screen folder notice ([5ecde45](https://github.com/Lautstark/bildquelle/commit/5ecde45c24db19c0d0ddf9600b79ad217541e68a))
+
 ## [2.5.4](https://github.com/Lautstark/bildquelle/compare/v2.5.3...v2.5.4) (2026-11-30)
 
 ### Bug Fixes
