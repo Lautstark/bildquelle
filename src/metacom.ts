@@ -90,6 +90,9 @@ export class MetacomProvider implements SymbolProvider {
    * case intact — what `idForName` resolves against. See #stems().
    */
   #byStem: Map<string, MetacomEntry[]> | null = null;
+  /* The stems again, keyed lower-case, for idForNameIgnoringCase(). Built on
+     its first use, dropped with #byStem. */
+  #byFoldedStem: Map<string, string[]> | null = null;
   /* The folders that tell parallel renderings apart — see renderings(). */
   #renderingList: { segment: string; count: number }[] | null = null;
   #objectUrls = new Map<string, string>();
@@ -514,6 +517,7 @@ export class MetacomProvider implements SymbolProvider {
     this.#categories = null;
     this.#folded = null;
     this.#byStem = null;
+    this.#byFoldedStem = null;
     this.#renderingList = null;
     this.#rootName = rootName;
   }
@@ -533,6 +537,7 @@ export class MetacomProvider implements SymbolProvider {
     this.#categories = null;
     this.#folded = null;
     this.#byStem = null;
+    this.#byFoldedStem = null;
     this.#renderingList = null;
     this.#rootName = rootName;
     this.#setStatus(
@@ -915,6 +920,45 @@ export class MetacomProvider implements SymbolProvider {
     const group = this.#stems().get(stem.normalize('NFC'));
     if (!group?.length) return null;
     return (group.find((entry) => this.#renderingRank(entry.path) === 0) ?? group[0]).path;
+  }
+
+  /**
+   * The id behind a bare name whose case another program changed - or null.
+   *
+   * `idForName` is exact, and stays so. This is for the one caller that cannot
+   * be: a name written back by a program that keeps its own spelling of it.
+   * MetaTalk names every METACOM picture in lower case - "heizungsw" for
+   * `heizungSW.png`, "sofa" for `Sofa.png` - and the talker draws nothing for
+   * a name with a capital in it, so a vocabulary read off a talker holds the
+   * lower-case name of every picture whose file has one.
+   *
+   * The concern `idForName` states - a forgiving match handing back the wrong
+   * licensed artwork - is answered rather than set aside: a name that more
+   * than one file answers to when case is ignored is null, never a guess.
+   * METACOM 9 has no such pair among its 17,114 names (2026-12-03), so the
+   * refusal is for a collection that does. An exact match is not looked for
+   * here; ask `idForName` first.
+   *
+   * Bare names only: a folder-qualified name was written by something that
+   * read this index, and kept its case.
+   */
+  idForNameIgnoringCase(name: string): string | null {
+    if (!name || name.includes('/')) return null;
+    const stems = this.#foldedStems().get(name.normalize('NFC').toLowerCase());
+    return stems?.length === 1 ? this.#idForStem(stems[0]) : null;
+  }
+
+  #foldedStems(): Map<string, string[]> {
+    if (this.#byFoldedStem) return this.#byFoldedStem;
+    const built = new Map<string, string[]>();
+    for (const stem of this.#stems().keys()) {
+      const key = stem.toLowerCase();
+      const group = built.get(key);
+      if (group) group.push(stem);
+      else built.set(key, [stem]);
+    }
+    this.#byFoldedStem = built;
+    return built;
   }
 
   /*
