@@ -49,6 +49,26 @@ describe('MetacomProvider', () => {
     expect(metacom.idForName('')).toBeNull();
   });
 
+  it('answers a name whose case another program changed, and refuses one it would have to guess', async () => {
+    // MetaTalk writes every METACOM name in lower case; idForName stays exact.
+    expect(metacom.idForNameIgnoringCase('apfel_rot-02')).toBe('METACOM_9/Essen/Apfel_rot-02.png');
+    expect(metacom.idForNameIgnoringCase('FRÖHLICH-SEIN')).toBe('METACOM_9/Gefuehle/fröhlich-sein.png');
+    expect(metacom.idForNameIgnoringCase('apfel_rot')).toBeNull();
+    expect(metacom.idForNameIgnoringCase('Essen/apfel_rot-02')).toBeNull();
+    expect(metacom.idForNameIgnoringCase('')).toBeNull();
+
+    // Two files that differ only by case: either could be meant, so neither is.
+    const twins = new MetacomProvider();
+    await twins.useFileList([fileAt('M/Sofa.png'), fileAt('M/sofa.png'), fileAt('M/Sessel.png')]);
+    expect(twins.idForNameIgnoringCase('sofa')).toBeNull();
+    expect(twins.idForNameIgnoringCase('sessel')).toBe('M/Sessel.png');
+
+    // The same file in two renderings is one name, answered as idForName would.
+    const pair = new MetacomProvider();
+    await pair.useFileList([fileAt('M/PNG_mit_Rahmen/heizungSW.png'), fileAt('M/PNG_ohne_Rahmen/heizungSW.png')]);
+    expect(pair.idForNameIgnoringCase('heizungsw')).toBe(pair.idForName('heizungSW'));
+  });
+
   it('answers a folder-qualified name from any root, falling back to the stem', async () => {
     // METACOM ships parallel rendering folders holding identical file names,
     // so a stem cannot say which rendering was picked. A consumer may store
