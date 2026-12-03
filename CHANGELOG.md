@@ -1,3 +1,9 @@
+## [2.7.0](https://github.com/Lautstark/bildquelle/compare/v2.6.0...v2.7.0) (2026-12-03)
+
+### Features
+
+* **metacom:** idForNameIgnoringCase, for a name another program lower-cased ([b262fb9](https://github.com/Lautstark/bildquelle/commit/b262fb9f7754635271528eb6a4dfc93ce48809e2))
+
 ## [2.6.0](https://github.com/Lautstark/bildquelle/compare/v2.5.4...v2.6.0) (2026-12-02)
 
 ### Features
