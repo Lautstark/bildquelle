@@ -255,6 +255,56 @@ export class MetacomProvider implements SymbolProvider {
     return this.restore();
   }
 
+  /**
+   * Asks the browser whether this page may still read the folder, and where
+   * it may not, says so: `permission-needed`, as after a reload.
+   *
+   * Chrome can withdraw the permission while a page is open — after the tab
+   * sat in the background, or once the site's other tabs closed — and nothing
+   * tells the page. The status only ever moved in `restore()` and the methods
+   * that choose a folder, so it went on saying `ready` over a folder every
+   * read was refused from: on 2026-12-05 the pictures were gone, the notice on
+   * the main screen stayed hidden, and the panel offered no „Zugriff
+   * bestätigen“ either, only choosing the folder again.
+   *
+   * Called by a read that failed, and by `metacomGate` whenever the page comes
+   * back into view. Answers whether access is still there; a folder that does
+   * not ask permission at all (a ZIP, a file list) always has it.
+   */
+  checkAccess(): Promise<boolean> {
+    const source = this.#source;
+    if (source.kind !== 'handle' && source.kind !== 'packed') return Promise.resolve(true);
+    this.#checking ??= this.#stillAllowed(source).finally(() => { this.#checking = null; });
+    return this.#checking;
+  }
+
+  /* One question at a time: a page whose thirty pictures all failed at once
+     asks the browser once. */
+  #checking: Promise<boolean> | null = null;
+
+  async #stillAllowed(source: Source & { handle: FileSystemDirectoryHandle }): Promise<boolean> {
+    const scoped = source.handle as FileSystemDirectoryHandle & {
+      queryPermission?: (d: { mode: string }) => Promise<PermissionState>;
+    };
+    let state: PermissionState;
+    try {
+      state = (await scoped.queryPermission?.({ mode: 'read' })) ?? 'granted';
+    } catch {
+      // No answer is not a refusal; the next failed read asks again.
+      return true;
+    }
+    if (state === 'granted') return true;
+    // Let go of, or replaced, while the browser was answering.
+    if (this.#source !== source) return true;
+    this.#waiting = source.handle;
+    /* Said once. Pictures ask again whenever the provider tells its
+       subscribers, every ask fails while the permission is away, and each
+       failure lands here: telling them again would go round for ever. */
+    if (this.#status.kind === 'needs-setup' && this.#status.code === 'permission-needed') return false;
+    this.#setStatus({ kind: 'needs-setup', code: 'permission-needed' });
+    return false;
+  }
+
   /* -------------------------------------------------------------- pick ---- */
 
   /** Chromium path: one-time pick, remembered across visits. */
@@ -1042,6 +1092,9 @@ export class MetacomProvider implements SymbolProvider {
       if (source.kind === 'zip') return (await source.zip.file(path)?.async('blob')) ?? null;
       if (source.kind === 'packed') return (await (await this.#unpacked()).file(path)?.async('blob')) ?? null;
     } catch {
+      /* A refused read looks like any other failed one from here, and a
+         withdrawn permission is one. checkAccess() tells the two apart. */
+      void this.checkAccess();
       return null;
     }
     return null;
