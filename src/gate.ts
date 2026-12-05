@@ -18,7 +18,7 @@ export interface MetacomGate {
   subscribe(listener: () => void): () => void;
 }
 
-type Asked = Pick<MetacomProvider, 'status' | 'requestPermission' | 'subscribe' | 'storedName'>;
+type Asked = Pick<MetacomProvider, 'status' | 'requestPermission' | 'subscribe' | 'storedName' | 'checkAccess'>;
 
 /**
  * Waits where `needsAttention` says somebody has to act and a press can help:
@@ -45,8 +45,26 @@ export function metacomGate(metacom: Asked): MetacomGate {
       return null;
     },
     ask: () => metacom.requestPermission(),
+    /*
+     * Subscribing also looks again whenever the page comes back into view.
+     * Chrome withdraws a permission while a tab sits in the background and
+     * says nothing, so the moment somebody returns to the page is the moment
+     * the notice has to be right - not the first picture that fails to load,
+     * which on a page already drawn may be never.
+     */
     subscribe(listener) {
-      return metacom.subscribe(listener);
+      const off = metacom.subscribe(listener);
+      if (typeof document === 'undefined') return off;
+      const look = () => {
+        if (document.visibilityState === 'visible') void metacom.checkAccess();
+      };
+      document.addEventListener('visibilitychange', look);
+      globalThis.addEventListener?.('focus', look);
+      return () => {
+        off();
+        document.removeEventListener('visibilitychange', look);
+        globalThis.removeEventListener?.('focus', look);
+      };
     },
   };
 }

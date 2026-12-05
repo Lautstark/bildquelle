@@ -926,3 +926,96 @@ describe('metacomGate, after a reload in which the browser withdrew the permissi
     expect(metacomGate(new MetacomProvider()).waiting()).toBeNull();
   });
 });
+
+describe('a permission withdrawn while the page is open', () => {
+  /*
+   * On 2026-12-05 Chrome let go of the METACOM folder during a visit. Every
+   * read was refused from then on, the status went on saying `ready`, and the
+   * notice on the main screen stayed hidden: nothing asked the browser again
+   * until the next reload. These hold a folder whose permission goes while a
+   * provider is reading from it.
+   */
+  const folder = (name: string, permission: { state: PermissionState; asked: number; queried: number }) => {
+    const allowed = () => {
+      if (permission.state !== 'granted') throw new DOMException('The request is not allowed', 'NotAllowedError');
+    };
+    return {
+      kind: 'directory',
+      name,
+      queryPermission: async () => { permission.queried++; return permission.state; },
+      requestPermission: async () => { permission.asked++; permission.state = 'granted'; return 'granted'; },
+      async getFileHandle(file: string) {
+        allowed();
+        if (file !== 'ja.png') throw new DOMException('no such file', 'NotFoundError');
+        return { kind: 'file', name: file, getFile: async () => { allowed(); return new File([name], file); } };
+      },
+      async *entries() { allowed(); yield ['ja.png', { kind: 'file', name: 'ja.png' }] as const; },
+    } as unknown as FileSystemDirectoryHandle;
+  };
+
+  async function opened() {
+    const permission = { state: 'granted' as PermissionState, asked: 0, queried: 0 };
+    const stored = folder('METACOM_9', permission);
+    vi.spyOn(metacomStore, 'readHandle').mockResolvedValue(stored);
+    vi.spyOn(metacomStore, 'writeHandle').mockResolvedValue(undefined);
+    let index: Awaited<ReturnType<typeof metacomStore.readIndex>>;
+    vi.spyOn(metacomStore, 'readIndex').mockImplementation(async () => index);
+    vi.spyOn(metacomStore, 'writeIndex').mockImplementation(async (rootName, entries) => {
+      index = { rootName, entries } as typeof index;
+    });
+    const metacom = new MetacomProvider();
+    await metacom.useDirectoryHandle(stored);
+    expect(metacom.isReady()).toBe(true);
+    return { metacom, permission, id: metacom.idForName('ja')! };
+  }
+
+  it('is noticed by the first picture that fails, and said once', async () => {
+    const { metacom, permission, id } = await opened();
+    const gate = metacomGate(metacom);
+    const seen = vi.fn();
+    gate.subscribe(seen);
+
+    permission.state = 'prompt';
+    expect(await metacom.getImageUrl(id)).toBeNull();
+    await vi.waitFor(() => expect(gate.waiting()).toEqual({ folder: 'METACOM_9', why: 'permission' }));
+    expect(metacom.status()).toEqual({ kind: 'needs-setup', code: 'permission-needed' });
+    expect(seen).toHaveBeenCalledTimes(1);
+
+    // The pictures that ask again on that news fail again, and are not news.
+    const queried = permission.queried;
+    expect(await metacom.getImageUrl(id)).toBeNull();
+    await vi.waitFor(() => expect(permission.queried).toBe(queried + 1));
+    expect(seen).toHaveBeenCalledTimes(1);
+
+    // One press, and the pictures are back without choosing the folder again.
+    expect(await gate.ask()).toBe(true);
+    expect(permission.asked).toBe(1);
+    expect(gate.waiting()).toBeNull();
+    expect(await metacom.getImageUrl(id)).toMatch(/^blob:/);
+  });
+
+  it('is not mistaken for a picture the folder does not have', async () => {
+    const { metacom } = await opened();
+    expect(await metacom.getImageUrl('METACOM_9/nein.png')).toBeNull();
+    expect(await metacom.checkAccess()).toBe(true);
+    expect(metacom.isReady()).toBe(true);
+  });
+
+  it('is looked for again when the page comes back into view, while the notice listens', async () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    vi.stubGlobal('document', page);
+    const { metacom, permission } = await opened();
+    const gate = metacomGate(metacom);
+    const off = gate.subscribe(() => {});
+
+    permission.state = 'prompt';
+    page.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(gate.waiting()).toEqual({ folder: 'METACOM_9', why: 'permission' }));
+
+    off();
+    const asked = permission.queried;
+    page.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    expect(permission.queried).toBe(asked);
+  });
+});
