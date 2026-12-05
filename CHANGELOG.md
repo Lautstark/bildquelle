@@ -1,3 +1,9 @@
+## [2.8.0](https://github.com/Lautstark/bildquelle/compare/v2.7.0...v2.8.0) (2026-12-05)
+
+### Features
+
+* **metacom:** notice a permission the browser withdrew during the visit ([207bd63](https://github.com/Lautstark/bildquelle/commit/207bd636e3f7b4ca99c88dab1015684d218db958))
+
 ## [2.7.0](https://github.com/Lautstark/bildquelle/compare/v2.6.0...v2.7.0) (2026-12-03)
 
 ### Features
